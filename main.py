@@ -1,36 +1,32 @@
-"""make.fun news-image-20261204 entry point (Python standard library only).
-
-The front page for Friday 4 December 2026 was drawn ahead of time and is
-committed as entry.png. At grading time this program only copies those exact
-bytes to /output/entry.png, so both grader runs write identical bytes.
-"""
+#!/usr/bin/env python3
+# Entry for make.fun "Sum up 4 December's world news in one image".
+# The finished front page lives next to this file as entry.png; grading only
+# needs those bytes placed at /output/entry.png, with no network and no extra
+# packages, so a byte-for-byte copy is the whole job and two runs always match.
 import os
-import shutil
 import sys
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-SRC = os.path.join(HERE, "entry.png")
-OUT_DIR = "/output"
+PICTURE = os.path.join(os.path.dirname(os.path.realpath(__file__)), "entry.png")
+TARGET_DIR = sys.argv[1] if len(sys.argv) > 1 else "/output"
 
 
-def main():
-    if not os.path.isfile(SRC):
-        print("entry.png missing from the repository", file=sys.stderr)
+def run() -> int:
+    try:
+        with open(PICTURE, "rb") as src:
+            data = src.read()
+    except OSError as err:
+        sys.stderr.write("cannot read the front page: %s\n" % err)
         return 1
-    with open(SRC, "rb") as fh:
-        if fh.read(8) != b"\x89PNG\r\n\x1a\n":
-            print("entry.png is not a PNG", file=sys.stderr)
-            return 1
-    if os.path.getsize(SRC) > 1048576:
-        print("entry.png is larger than 1 MiB", file=sys.stderr)
+    if data[:8] != b"\x89PNG\r\n\x1a\n" or len(data) > 1024 * 1024:
+        sys.stderr.write("the front page is not a PNG under 1 MiB\n")
         return 1
-    # never delete the output directory itself (it is a bind mount)
-    os.makedirs(OUT_DIR, exist_ok=True)
-    dst = os.path.join(OUT_DIR, "entry.png")
-    shutil.copyfile(SRC, dst)
-    print("wrote %s (%d bytes)" % (dst, os.path.getsize(dst)))
+    # make the folder only if missing; the grader's /output is never removed
+    os.makedirs(TARGET_DIR, exist_ok=True)
+    with open(os.path.join(TARGET_DIR, "entry.png"), "wb") as out:
+        out.write(data)
+    sys.stdout.write("front page copied, %d bytes\n" % len(data))
     return 0
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(run())
